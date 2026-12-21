@@ -206,8 +206,13 @@ int cursorPosition = 0;
 #define CART_LAUNCHER_PATH "sd:/_nds/TWiLightMenu/slot1launch.srldr"
 
 static bool startCartWithModernWifi(void) {
-	if (*(u32*)0x02000300 != 0x434E4C54 || *(u32*)0x02000310 != 0x43415254) {
-		return false; // No "CNLT" launch of a "CART"
+	const bool cartLaunch = (*(u32*)0x02000300 == 0x434E4C54 && *(u32*)0x02000310 == 0x43415254);
+	for (int i = 0; i < 60 && !fifoCheckValue32(FIFO_USER_06); i++) {
+		swiWaitForVBlank();
+	}
+	const bool cartNote = (fifoGetValue32(FIFO_USER_06) == 0x57); // Left by the patched DSi Menu
+	if (!cartLaunch && !cartNote) {
+		return false;
 	}
 	if (access(CART_LAUNCHER_PATH, F_OK) != 0 || access("sd:/hiya.dsi", F_OK) != 0) {
 		return false;
