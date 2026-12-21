@@ -1,7 +1,7 @@
 # DSi Menu hook for modern Wi-Fi
 
 `hook.s` is the hook that hiyaCFW puts into the ARM7 code of the DSi Menu (launcher v512 on the SD card) when
-modern Wi-Fi is on (`sd:/_nds/twl_wifi/dsi.bin` is on the SD card), see `syncMenuHook` in `arm9/source/main.cpp`.
+modern Wi-Fi is on (`sd:/_nds/gen4-modern-wifi-dsi.bin` is on the SD card), see `syncMenuHook` in `arm9/source/main.cpp`.
 The words there are this file assembled:
 
 ```

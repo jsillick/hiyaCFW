@@ -205,7 +205,7 @@ int cursorPosition = 0;
 // Wi-Fi core (https://github.com/jsillick/gen4-modern-wifi) is on the SD card, carts that the DSi Menu starts go to it through
 // Unlaunch.
 #define CART_LAUNCHER_PATH "sd:/_nds/TWiLightMenu/slot1launch.srldr"
-#define DS_WIFI_PATH       "sd:/_nds/twl_wifi/dsi.bin"
+#define DS_WIFI_PATH       "sd:/_nds/gen4-modern-wifi-dsi.bin"
 
 static bool modernWifiForCarts(void) {
 	return access(DS_WIFI_PATH, F_OK) == 0 && access(CART_LAUNCHER_PATH, F_OK) == 0 && access("sd:/hiya.dsi", F_OK) == 0;
