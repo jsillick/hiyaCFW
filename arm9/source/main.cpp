@@ -205,6 +205,64 @@ int cursorPosition = 0;
 // MODERN_WIFI=1 in sd:/_nds/nds-bootstrap.ini, carts that the DSi Menu starts go to it through Unlaunch.
 #define CART_LAUNCHER_PATH "sd:/_nds/TWiLightMenu/slot1launch.srldr"
 
+static bool modernWifiForCarts(void) {
+	if (access(CART_LAUNCHER_PATH, F_OK) != 0 || access("sd:/hiya.dsi", F_OK) != 0) {
+		return false;
+	}
+	CIniFile bootstrapini("sd:/_nds/nds-bootstrap.ini");
+	return bootstrapini.GetInt("NDS-BOOTSTRAP", "MODERN_WIFI", 0) != 0;
+}
+
+// The DSi Menu (launcher v512 on the SD card, as hiyaCFW sets it up) starts cartridges itself. With modern Wi-Fi it
+// gets a small hook (menuhook/hook.s) in its ARM7 code: for a DS cartridge it leaves a note in a free register of the
+// power management and reboots, and hiyaCFW then starts the cartridge as above. Without modern Wi-Fi the call to the
+// hook is taken out again. Nothing changes in a launcher whose code is not where the hook expects it.
+#define MENU_HOOK_CALL       0x1854EC   // File offsets in 00000002.app
+#define MENU_HOOK_CALL_ORIG  0xEB000052
+#define MENU_HOOK_CALL_NEW   0xEBFFE794
+#define MENU_HOOK_FUNC       0x17F340   // A debug function without effect, the hook replaces its body
+#define MENU_HOOK_FUNC_ORIG  0xE92D4FF0
+#define MENU_HOOK_FUNC_NEW   0xE12FFF1E // bx lr
+#define MENU_HOOK_BODY_CRC   0xC4F0     // CRC16 of the replaced bytes
+static const u32 menuHook[] = {
+	0xE5DAC012, 0xE35C0000, 0x1A0018BA, 0xE3A00071, 0xE3A01057, 0xEB0018C4, 0xE3A00070,
+	0xE3A01001, 0xEB0018C1, 0xE3A00011, 0xE3A01001, 0xEB0018BE, 0xEAFFFFFE
+};
+
+static void syncMenuHook(u8 regionChar, bool use) {
+	char path[64];
+	snprintf(path, sizeof(path), "sd:/title/00030017/484e41%x/content/00000002.app", regionChar);
+	FILE* f = fopen(path, "r+b");
+	if (!f) {
+		return;
+	}
+	u32 call = 0, func = 0, body[sizeof(menuHook) / 4] = {0};
+	fseek(f, MENU_HOOK_CALL, SEEK_SET);
+	fread(&call, 4, 1, f);
+	fseek(f, MENU_HOOK_FUNC, SEEK_SET);
+	fread(&func, 4, 1, f);
+	fread(body, 1, sizeof(body), f);
+
+	const bool funcOrig = (func == MENU_HOOK_FUNC_ORIG && swiCRC16(0xFFFF, body, sizeof(body)) == MENU_HOOK_BODY_CRC);
+	const bool funcNew = (func == MENU_HOOK_FUNC_NEW && memcmp(body, menuHook, sizeof(body)) == 0);
+	if (use && call == MENU_HOOK_CALL_ORIG && (funcOrig || funcNew)) {
+		if (funcOrig) {
+			func = MENU_HOOK_FUNC_NEW;
+			fseek(f, MENU_HOOK_FUNC, SEEK_SET);
+			fwrite(&func, 4, 1, f);
+			fwrite(menuHook, 1, sizeof(menuHook), f);
+		}
+		call = MENU_HOOK_CALL_NEW;
+		fseek(f, MENU_HOOK_CALL, SEEK_SET);
+		fwrite(&call, 4, 1, f);
+	} else if (!use && call == MENU_HOOK_CALL_NEW && funcNew) {
+		call = MENU_HOOK_CALL_ORIG;
+		fseek(f, MENU_HOOK_CALL, SEEK_SET);
+		fwrite(&call, 4, 1, f);
+	}
+	fclose(f);
+}
+
 static bool startCartWithModernWifi(void) {
 	const bool cartLaunch = (*(u32*)0x02000300 == 0x434E4C54 && *(u32*)0x02000310 == 0x43415254);
 	for (int i = 0; i < 60 && !fifoCheckValue32(FIFO_USER_06); i++) {
@@ -214,11 +272,7 @@ static bool startCartWithModernWifi(void) {
 	if (!cartLaunch && !cartNote) {
 		return false;
 	}
-	if (access(CART_LAUNCHER_PATH, F_OK) != 0 || access("sd:/hiya.dsi", F_OK) != 0) {
-		return false;
-	}
-	CIniFile bootstrapini("sd:/_nds/nds-bootstrap.ini");
-	if (bootstrapini.GetInt("NDS-BOOTSTRAP", "MODERN_WIFI", 0) == 0) {
+	if (!modernWifiForCarts()) {
 		return false;
 	}
 
@@ -726,6 +780,8 @@ int main( int argc, char **argv) {
 	} else {
 		fifoSendValue32(FIFO_USER_04, 1);
 	}
+
+	syncMenuHook(regionChar, modernWifiForCarts());
 
 	char tmdpath[256];
 	snprintf (tmdpath, sizeof(tmdpath), "sd:/title/00030017/484e41%x/content/title.tmd", regionChar);
