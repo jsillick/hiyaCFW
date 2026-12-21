@@ -49,6 +49,12 @@ int main(void) {
 
 	fifoSendValue32(FIFO_USER_01, SD_IRQ_STATUS);
 	fifoSendValue32(FIFO_USER_02, i2cReadRegister(0x4A, 0x70));
+	// Modern Wi-Fi: the patched DSi Menu notes a DS cartridge to start here (see arm9)
+	u8 cartNote = i2cReadRegister(0x4A, 0x71);
+	if (cartNote == 0x57) {
+		i2cWriteRegister(0x4A, 0x71, 0);
+	}
+	fifoSendValue32(FIFO_USER_06, cartNote);
 
 	irqSet(IRQ_VCOUNT, VcountHandler);
 
@@ -59,6 +65,11 @@ int main(void) {
 			fifoSendValue32(FIFO_USER_01, SD_IRQ_STATUS);
 			*(u32*)0x02FFFD0C = 0;
 		} */
+		if(fifoCheckValue32(FIFO_USER_05)) {
+			// Reboot into what the ARM9 set up for Unlaunch
+			i2cWriteRegister(0x4A, 0x70, 0x01);	// Bootflag = Warmboot/SkipHealthSafety
+			i2cWriteRegister(0x4A, 0x11, 0x01);	// Reset
+		}
 		if(fifoCheckValue32(FIFO_USER_04)) {
 			if(fifoCheckValue32(FIFO_USER_03)) {
 				i2cWriteRegister(0x4A, 0x70, 0x01);	// Bootflag = Warmboot/SkipHealthSafety
