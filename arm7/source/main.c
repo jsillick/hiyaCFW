@@ -59,6 +59,11 @@ int main(void) {
 			fifoSendValue32(FIFO_USER_01, SD_IRQ_STATUS);
 			*(u32*)0x02FFFD0C = 0;
 		} */
+		if(fifoCheckValue32(FIFO_USER_05)) {
+			// Reboot into what the ARM9 set up for Unlaunch
+			i2cWriteRegister(0x4A, 0x70, 0x01);	// Bootflag = Warmboot/SkipHealthSafety
+			i2cWriteRegister(0x4A, 0x11, 0x01);	// Reset
+		}
 		if(fifoCheckValue32(FIFO_USER_04)) {
 			if(fifoCheckValue32(FIFO_USER_03)) {
 				i2cWriteRegister(0x4A, 0x70, 0x01);	// Bootflag = Warmboot/SkipHealthSafety

@@ -201,6 +201,41 @@ void loadScreen() {
 
 int cursorPosition = 0;
 
+// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS cartridges. TWiLight Menu++'s cartridge launcher has it, so with
+// MODERN_WIFI=1 in sd:/_nds/nds-bootstrap.ini, carts that the DSi Menu starts go to it through Unlaunch.
+#define CART_LAUNCHER_PATH "sd:/_nds/TWiLightMenu/slot1launch.srldr"
+
+static bool startCartWithModernWifi(void) {
+	if (*(u32*)0x02000300 != 0x434E4C54 || *(u32*)0x02000310 != 0x43415254) {
+		return false; // No "CNLT" launch of a "CART"
+	}
+	if (access(CART_LAUNCHER_PATH, F_OK) != 0 || access("sd:/hiya.dsi", F_OK) != 0) {
+		return false;
+	}
+	CIniFile bootstrapini("sd:/_nds/nds-bootstrap.ini");
+	if (bootstrapini.GetInt("NDS-BOOTSTRAP", "MODERN_WIFI", 0) == 0) {
+		return false;
+	}
+
+	static const char16_t path[] = u"sdmc:/_nds/TWiLightMenu/slot1launch.srldr";
+	tonccpy((u8*)0x02000800, "AutoLoadInfo", 12);
+	*(u16*)0x0200080C = 0x3F0;				// Length for CRC16
+	*(u32*)0x02000810 = BIT(0) | BIT(1);	// Load the title at 2000838h, use the colors
+	*(u16*)0x02000814 = 0x7FFF;
+	*(u16*)0x02000816 = 0x7FFF;
+	toncset((u8*)0x02000818, 0, 0x20 + 0x208 + 0x1C0);
+	tonccpy((u8*)0x02000838, path, sizeof(path));
+	*(u16*)0x0200080E = swiCRC16(0xFFFF, (void*)0x02000810, 0x3F0);
+	toncset((u8*)0x02000300, 0, 0x20);		// The cart launcher starts the cart
+
+	DC_FlushAll();
+	fifoSendValue32(FIFO_USER_05, 1);		// Reboot, see arm7
+	while (1) {
+		swiWaitForVBlank();
+	}
+	return true;
+}
+
 void loadSettings(void) {
 	// GUI
 	CIniFile settingsini(SETTINGS_INI_PATH);
@@ -616,6 +651,10 @@ int main( int argc, char **argv) {
 	if ((*(u32*)0x02000300 == 0x434E4C54) && (*(u32*)0x02000310 != 0x00000000)) {
 		// if "CNLT" is found, and a title is set to launch, then don't autoboot title in "autoboot.bin"
 		titleAutoboot = false;
+	}
+
+	if (!gotoSettings) {
+		startCartWithModernWifi();
 	}
 
 	if (titleAutoboot) {
