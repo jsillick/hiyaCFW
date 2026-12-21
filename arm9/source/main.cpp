@@ -201,16 +201,14 @@ void loadScreen() {
 
 int cursorPosition = 0;
 
-// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS cartridges. TWiLight Menu++'s cartridge launcher has it, so with
-// MODERN_WIFI=1 in sd:/_nds/nds-bootstrap.ini, carts that the DSi Menu starts go to it through Unlaunch.
+// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS cartridges. TWiLight Menu++'s cartridge launcher has it, so when the
+// Wi-Fi core (https://github.com/jsillick/twl_wifi) is on the SD card, carts that the DSi Menu starts go to it through
+// Unlaunch.
 #define CART_LAUNCHER_PATH "sd:/_nds/TWiLightMenu/slot1launch.srldr"
+#define DS_WIFI_PATH       "sd:/_nds/twl_wifi/dsi.bin"
 
 static bool modernWifiForCarts(void) {
-	if (access(CART_LAUNCHER_PATH, F_OK) != 0 || access("sd:/hiya.dsi", F_OK) != 0) {
-		return false;
-	}
-	CIniFile bootstrapini("sd:/_nds/nds-bootstrap.ini");
-	return bootstrapini.GetInt("NDS-BOOTSTRAP", "MODERN_WIFI", 0) != 0;
+	return access(DS_WIFI_PATH, F_OK) == 0 && access(CART_LAUNCHER_PATH, F_OK) == 0 && access("sd:/hiya.dsi", F_OK) == 0;
 }
 
 // The DSi Menu (launcher v512 on the SD card, as hiyaCFW sets it up) starts cartridges itself. With modern Wi-Fi it
