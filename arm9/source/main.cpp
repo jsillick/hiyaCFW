@@ -14,6 +14,7 @@
 
 #include "topLoad.h"
 #include "subLoad.h"
+#include "ds_wifi_options.h"
 // #include "topError.h"
 // #include "subError.h"
 
@@ -202,13 +203,25 @@ void loadScreen() {
 int cursorPosition = 0;
 
 // Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS cartridges. TWiLight Menu++'s cartridge launcher has it, so when the
-// Wi-Fi core (https://github.com/jsillick/gen4-modern-wifi) is on the SD card, carts that the DSi Menu starts go to it through
-// Unlaunch.
+// Wi-Fi core (https://github.com/jsillick/gen4-modern-wifi) is on the SD card and Modern Wi-Fi is on in TWiLight Menu++,
+// carts that the DSi Menu starts go to it through Unlaunch.
 #define CART_LAUNCHER_PATH "sd:/_nds/TWiLightMenu/slot1launch.srldr"
 #define DS_WIFI_PATH       "sd:/_nds/gen4-modern-wifi-dsi.bin"
 
+// The options in sd:/_nds/wifi_options.ini, 0 without it (see ds_wifi_options.h).
+static u32 readWifiOptions(void) {
+	FILE* f = fopen("sd:" DSW_OPTIONS_FILE, "rb");
+	if (!f) {
+		return 0;
+	}
+	char text[DSW_OPTIONS_MAX_SIZE];
+	const u32 size = fread(text, 1, sizeof(text), f);
+	fclose(f);
+	return dswParseOptions(text, size);
+}
+
 static bool modernWifiForCarts(void) {
-	return access(DS_WIFI_PATH, F_OK) == 0 && access(CART_LAUNCHER_PATH, F_OK) == 0 && access("sd:/hiya.dsi", F_OK) == 0;
+	return (readWifiOptions() & DSW_OPT_MODERN_WIFI) && access(DS_WIFI_PATH, F_OK) == 0 && access(CART_LAUNCHER_PATH, F_OK) == 0 && access("sd:/hiya.dsi", F_OK) == 0;
 }
 
 // The DSi Menu (launcher v512 on the SD card, as hiyaCFW sets it up) starts cartridges itself. With modern Wi-Fi it
