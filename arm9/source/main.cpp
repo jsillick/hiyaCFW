@@ -203,10 +203,10 @@ void loadScreen() {
 int cursorPosition = 0;
 
 // Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS cartridges. TWiLight Menu++'s cartridge launcher has it, so when the
-// Wi-Fi core (https://github.com/jsillick/gen4-modern-wifi) is on the SD card and Modern Wi-Fi is on in TWiLight Menu++,
+// Wi-Fi core (https://github.com/jsillick/pokemon-modern-wifi) is on the SD card and Modern Wi-Fi is on in TWiLight Menu++,
 // carts that the DSi Menu starts go to it through Unlaunch.
 #define CART_LAUNCHER_PATH "sd:/_nds/TWiLightMenu/slot1launch.srldr"
-#define DS_WIFI_PATH       "sd:/_nds/gen4-modern-wifi-dsi.bin"
+#define DS_WIFI_PATH       "sd:/_nds/pokemon-modern-wifi-dsi.bin"
 
 // The options in sd:/_nds/wifi_options.ini, 0 without it (see ds_wifi_options.h).
 static u32 readWifiOptions(void) {
